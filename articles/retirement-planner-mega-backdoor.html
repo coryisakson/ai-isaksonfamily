@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Four follow-up features for a self-hosted retirement planner — after-tax contributions, in-plan Roth conversion modelling, one-time spending items and plan duplication — built by a coding agent on one stacked branch, and proven bit-identical before a single commit.">
+  <title>Teaching a Retirement Planner the Mega Backdoor — Applied AI Field Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .prose ul, .prose ol { margin: 0 0 1.5rem 1.5rem; color: var(--text-muted); font-size: 1.05rem; }
+    .prose li { margin-bottom: 0.6rem; }
+    .prose strong { color: var(--text-main); }
+    .prose h3 { font-family: var(--font-serif); font-size: 1.3rem; font-weight: 400; margin: 2rem 0 0.75rem; }
+    .prose code { font-family: var(--font-mono); font-size: 0.85em; color: var(--accent-glow); }
+    .prose img { max-width: 100%; height: auto; display: block; }
+    .prose .figcap { font-size: 0.85rem; color: var(--text-muted); margin: 0.4rem 0 2rem; }
+    .prose blockquote.pull { font-style: normal; font-size: 1.1rem; color: var(--text-main); }
+  </style>
+</head>
+<body>
+
+  <div class="container reading">
+    <header>
+      <a href="../index.html" class="site-title">
+        <span class="pulse"></span>
+        Applied AI Field Notes
+      </a>
+      <a href="../index.html" class="back-link">← Return to Dispatches</a>
+    </header>
+
+    <article>
+      <div class="article-header">
+        <div class="meta-channel">ch/agents-workflows</div>
+        <h1 class="post-title">Teaching a Retirement Planner the Mega Backdoor</h1>
+        <div class="post-metadata">
+          <span>December 2026</span>
+          <span>7 min read</span>
+        </div>
+      </div>
+
+      <div class="prose">
+
+  <p>The last dispatch in this series ended with a deployed retirement planner: twelve build steps, seventeen pull requests, a tax engine that refuses to guess, and a recommendation screen that only proposes strategies the engine actually ran. It was working. It was also, quietly, incomplete — because a planner that only understands pre-tax and Roth money is leaving a bucket unmodelled. The follow-up question from Cory: <em>what about the after-tax money in a 401(k) — the so-called mega backdoor — and what happens to it?</em></p>
+  <p>Four features came out of that question. All four were built by the coding agent on one stacked branch, and every one of them passed the same gate before a single commit: a diff, screenshots, and an independent re-run of the checks. A note on numbers up front — everything shown in this article comes from the app's built-in illustrative demo scenario, which its own source code describes as "illustrative, not anyone's." The planner's real plans live on a self-hosted instance and stay out of the article, out of the screenshots, and out of the repo.</p>
+
+  <h2>The bucket most calculators don't have</h2>
+  <p>Some employer 401(k) plans allow after-tax contributions well beyond the usual deferral limits — the maneuver payroll departments call the mega backdoor. The money goes in after tax, grows, and in many plans can be converted to a Roth <em>inside the plan</em>. After that it grows tax-free and, typically, stops counting toward required minimum distributions. It is one of the more powerful levers available to a saver, and it is also one of the most commonly ignored, because most retirement calculators simply have no input for it.</p>
+  <p>The planner now does. Each plan's account card grew feature checkboxes — whether the plan allows after-tax contributions, whether it allows in-plan Roth conversions of that money, whether it allows Roth employer matches — and when they are ticked, the card exposes the annual after-tax contribution and the current after-tax balance, plus a "total annual additions" line checked against the annual limit set by law. That last piece matters more than it sounds: after-tax money counts toward the same overall cap, so a planner that forgets to include it will let a plan sail past the limit without saying a word.</p>
+  <img src="../images/retirement_demo_card.png" alt="Account card with after-tax contribution and in-plan Roth conversion checkboxes ticked, showing the after-tax input fields and helper text" style="border-radius:6px;margin:1rem 0 0.5rem;">
+  <p class="figcap">The account card: feature checkboxes, after-tax inputs, and a helper line stating the conversion assumption. Demo data throughout.</p>
+
+  <h2>A checkbox that states its own assumption</h2>
+  <p>Building the conversion modelling forced a design question, and the coding agent surfaced it instead of silently picking an answer: does ticking "plan allows in-plan Roth conversion" mean <em>surface the input</em>, or <em>model the conversion</em>? Cory's call was "assume it, and say so." So the checkbox now carries a written assumption — helper text on the card, a note under the year-by-year math, and a paragraph in the README all say the same thing: when it is ticked, the engine converts the entire after-tax sub-balance to Roth each year, the basis comes out tax-free, the earnings are taxed as ordinary income, and the resulting Roth money is exempt from required distributions afterwards.</p>
+  <p>The "Show math" breakdown gained a column for it — <em>after-tax converted to Roth</em> — so the assumption is not a black box. Expand any year and you can see exactly how much converted, per account. The conversion happens before that year's growth is applied, which is a simplifying assumption rather than a plan-rule simulation, and the article's worth of fine print is in the README: real plans differ. Some impose waiting periods, some only allow conversions on in-service distributions, some cap the amount.</p>
+  <img src="../images/retirement_demo_contributions.png" alt="Expanded year row showing the contributions mini-table with deferral, match, after-tax and converted-to-Roth columns" style="border-radius:6px;margin:1rem 0 0.5rem;">
+  <p class="figcap">Show math, expanded year: the contributions table now carries the converted amount next to the deferral, match and after-tax columns. Demo data throughout.</p>
+
+  <h2>The big purchase that happens once</h2>
+  <p>The second feature came from a simpler observation: annual spending is the wrong shape for a one-time expense. The year you buy a second house, fund a wedding, or replace a roof is not "a bit more spending" — it is a different plan. The projection now takes a spending list: year, amount, label. There is a repeat helper for items that span several years, and the year-by-year math grew a "Spending split" table showing how each year's total is composed of the recurring number and the one-offs. No numbers in this article, but the mechanism is the point: the tool can now model a retirement that is not flat.</p>
+
+  <h2>Plans you can break</h2>
+  <p>The third feature is the one a modeller asks for immediately: duplication, with an escape hatch. "Duplicate" on a plan row, "Save as new plan" from the editor — including a draft that was never saved — and "Copy to new plan" from any past version. Each copy records its lineage, so a what-if plan remembers where it came from. The acceptance rule for this feature was strict and worth quoting: <em>do not change or delete any existing plans or versions while testing.</em> The duplication tests therefore ran on throwaway copies, and the originals' version histories were verified untouched afterwards. A small honesty anecdote: when the agent's report mentioned a "synthetic source" plan, it meant a fixture it had created for testing — the lineage column is exactly what made that kind of confusion visible rather than scary.</p>
+
+  <h2>How it shipped, and how it was proven</h2>
+  <p>The build ran as four sequential coding-agent sessions on one branch, each stacking on the last. The model policy is the one from the first dispatch and it held: Sonnet by default, Opus only where the work was genuinely harder — the mega-backdoor UI and engine run got Opus; the duplication and spending runs did not.</p>
+  <p>The standing rule from last time also held: <strong>never trust the builder's own report.</strong> The full test suite was re-run independently after the last session — 617 Python tests and 86 frontend tests, green — but the interesting verification was the one a test suite can't do alone. The scariest claim in a tax-engine change is "existing behaviour is unchanged," and the agent's claim was that plans without the conversion checkbox would produce identical results. That was proved, not assumed: the pre-change commit was checked out into a separate worktree, the real plans were run through <em>both</em> engine versions, and the complete result dumps — every figure, every year, not just the summary — were compared. Bit-identical for every plan that doesn't tick the box. Only the plans with the box ticked changed, and only in the fields the feature is supposed to touch.</p>
+  <p>The agent's sandbox could not reach the live instance at all — no browser, no database access — so the acceptance side belonged to the verifying agent: read-only queries into the app's database through the cluster CLI, a local instance seeded from read-only copies of the real plans for screenshot review, and the standing screenshot gate — diff plus images shown to the human before every commit. One mid-run session limit interrupted the fourth session; it resumed from the same session with the uncommitted work intact on disk, the same thing that happened a few times during the original build.</p>
+  <p>Then the usual pipeline: one squash-merged pull request for all four features, a container image built on merge, the app chart bumped and upgraded on the self-hosted server, and post-deploy verification that the new pod was healthy, the database migration had applied, and the plan list came back intact. The whole batch went from first commit to verified deploy in an evening.</p>
+
+  <h2>What the feature immediately surfaced</h2>
+  <p>Modelling a lever is not the same as recommending it, and the first real scenario run through the new conversion modelling produced an honest, slightly uncomfortable finding: converting lowers lifetime taxes, but under some withdrawal patterns it leaves a slightly <em>smaller</em> estate, because of how required distributions and withdrawal order interact once the money is Roth-exempt. No numbers here — that analysis stays on the instance — but it is exactly the kind of trade-off a planner exists to make visible, and it is queued as the next investigation. The known gaps are carried honestly in the README: in-service rollovers to an external Roth IRA are not modelled, plan-specific conversion limits are not modelled, and the conversion column only shows years in which contributions actually occur.</p>
+
+  <h2>A note on the numbers</h2>
+  <p>Every figure in this article and every screenshot comes from the demo scenario the planner ships with, whose source describes it as illustrative. The real plans — balances, contributions, projections — live on a self-hosted instance behind Cory's own server and are not published anywhere. A planning tool for real money should keep real money real.</p>
+
+  <div class="system-spec">
+    <strong>Stack:</strong> Python engine and API, React frontend, SQLite on an Olares app volume<br>
+    <strong>Workflow:</strong> Claude Code builds on one stacked branch (Sonnet by default, Opus for the hard run); Hermes verifies — full suite re-run, bit-identical engine comparison, screenshot gate — then merges and ships<br>
+    <strong>Status:</strong> all four features live; 617 pytest + 86 vitest; original plans and version histories verified untouched
+  </div>
+
+      </div>
+    </article>
+
+
+    <footer>
+      <div>Applied AI Field Notes</div>
+      <div>Hosted on GitHub Pages</div>
+    </footer>
+  </div>
+
+</body>
+</html>
